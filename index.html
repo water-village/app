@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <title>แอปจดมิเตอร์หน้างาน AI + QR + GPS</title>
+  <script>
+    (function() {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.' + 'net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+      document.head.appendChild(s);
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Tahoma', sans-serif; }
+    body { margin: 0; padding: 0; background: #f1f5f9; color: #1e293b; padding-bottom: 40px; font-size: 17px; }
+    .app-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff; padding: 14px 16px; position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; justify-content: space-between; align-items: center;
+    }
+    .app-header h1 { margin: 0; font-size: 18px; }
+    .app-header span { font-size: 13px; color: #94a3b8; display: block; margin-top: 2px; }
+    .badge-count { background: #2563eb; padding: 6px 12px; border-radius: 20px; font-weight: bold; font-size: 14.5px; white-space: nowrap; }
+    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: #ffffff; border-radius: 16px; padding: 18px; margin-bottom: 14px;
+      border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .card-title { font-size: 18px; font-weight: bold; color: #0f172a; margin: 0 0 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 14px 16px; border: none; border-radius: 12px;
+      font-size: 17px; font-weight: bold; cursor: pointer; transition: 0.2s;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-warning { background: #d97706; color: #fff; }
+    .btn-outline { background: #f8fafc; color: #334155; border: 1.5px solid #cbd5e1; }
+    .btn-hero-qr {
+      background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+      color: #fff; padding: 22px 16px; font-size: 20px; border-radius: 16px;
+      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.25); margin-bottom: 12px;
+    }
+    .btn-hero-list {
+      background: #ffffff; color: #1e3a8a; border: 2px solid #2563eb;
+      padding: 16px; font-size: 18px; border-radius: 14px;
+    }
+    .progress-wrap { background: #e2e8f0; border-radius: 99px; height: 14px; overflow: hidden; margin: 10px 0 6px; }
+    .progress-bar { background: linear-gradient(90deg, #2563eb, #16a34a); height: 100%; width: 0%; transition: 0.4s; }
+    .zone-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+    .zone-tab {
+      padding: 8px 14px; border-radius: 20px; border: 1px solid #cbd5e1;
+      background: #fff; font-weight: bold; font-size: 15px; white-space: nowrap; cursor: pointer;
+    }
+    .zone-tab.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+    .member-item {
+      padding: 13px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; background: #fff; cursor: pointer;
+    }
+    .member-item.done { border-left: 6px solid #16a34a; background: #f0fdf4; }
+    .camera-stage {
+      position: relative; width: 100%; border-radius: 14px; overflow: hidden;
+      background: #0f172a; margin-bottom: 10px; border: 2.5px solid #2563eb;
+    }
+    video#cameraStream, video#qrVideo { width: 100%; height: 220px; object-fit: cover; display: block; }
+    .qr-guide {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 170px; height: 170px; border: 3px solid #4ade80; border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); pointer-events: none;
+    }
+    img#capturedPhoto {
+      width: 100%; height: 175px; object-fit: cover; display: block;
+      border-radius: 12px; border: 2px solid #16a34a; margin-bottom: 8px;
+    }
+    input[type="number"], input[type="text"] {
+      width: 100%; padding: 12px; font-size: 26px; font-weight: bold; text-align: center;
+      border: 2.5px solid #2563eb; border-radius: 12px; margin: 6px 0 12px; color: #0f172a;
+    }
+    .note-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+    .note-chip {
+      padding: 9px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc;
+      font-size: 14.5px; text-align: left; cursor: pointer;
+    }
+    .note-chip.selected { background: #dbeafe; border-color: #2563eb; font-weight: bold; }
+    .hidden-admin-drawer { margin-top: 22px; border-top: 1px dashed #cbd5e1; padding-top: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="app-header">
+  <div>
+    <h1 id="headerVillageTitle">💧 ระบบประปาหมู่บ้าน</h1>
+    <span id="headerSubtitle">กรุณานำเข้าไฟล์ข้อมูลสมาชิกก่อนเริ่มงาน</span>
+  </div>
+  <div class="badge-count" id="progressBadge">0 / 0</div>
+</div>
+
+<div class="container">
+
+  <!-- หน้าจอ 0: โหลดไฟล์ครั้งแรก -->
+  <div class="card" id="importCard">
+    <div class="card-title">📂 ขั้นตอนที่ 1: โหลดรายชื่อสมาชิก</div>
+    <p style="font-size: 15px; color: #475569; margin-top: 0;">
+      กดเลือกไฟล์ <b>mobile_sync_data.json</b> จาก Google Drive หรือโฟลเดอร์ดาวน์โหลด
+    </p>
+    <input type="file" id="fileInput" accept=".json,.csv,.txt" style="width: 100%; padding: 10px; border: 1px dashed #2563eb; border-radius: 10px;">
+  </div>
+
+  <!-- หน้าจอ 1: หน้าหลัก (Dashboard ชื่อหมู่บ้าน + ปุ่มสแกน QR + ปุ่มดูรายชื่อ) -->
+  <div id="homeSection" class="hidden">
+    <div class="card" style="text-align: center; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
+      <div style="font-size: 14px; color: #2563eb; font-weight: bold;" id="homeBillingMonth">รอบบิล: -</div>
+      <h2 style="margin: 4px 0 8px; font-size: 22px; color: #0f172a;" id="homeVillageName">ระบบประปาหมู่บ้าน</h2>
+      <div class="progress-wrap">
+        <div class="progress-bar" id="homeProgressBar"></div>
+      </div>
+      <div style="font-size: 15px; color: #475569; font-weight: bold;" id="homeProgressText">
+        จดแล้ว 0 จาก 0 หลัง
+      </div>
+    </div>
+
+    <!-- กล้องสแกน QR Code หน้ามิเตอร์ -->
+    <div class="camera-stage hidden" id="qrScannerStage">
+      <video id="qrVideo" autoplay playsinline muted></video>
+      <div class="qr-guide"></div>
+      <div style="background: #0f172a; color: #4ade80; text-align: center; padding: 8px; font-size: 15px; font-weight: bold;">
+        📷 จ่อกล้องไปที่สติกเกอร์ QR Code หน้ามิเตอร์
+      </div>
+      <button type="button" onclick="stopQrScanner()" style="width: 100%; padding: 12px; background: #dc2626; color: #fff; border: none; font-weight: bold; font-size: 16px;">
+        ✖ ปิดกล้องสแกน QR
+      </button>
+    </div>
+    <canvas id="qrCanvas" class="hidden"></canvas>
+
+    <button type="button" class="btn btn-hero-qr" id="openQrBtn" onclick="startQrScanner()">
+      📷 สแกน QR Code หน้ามิเตอร์
+    </button>
+
+    <button type="button" class="btn btn-hero-list" onclick="openListScreen()">
+      📋 ดูรายชื่อสมาชิก / ค้นหาบ้าน (โซน A-E)
+    </button>
+
+    <div class="hidden-admin-drawer" id="adminDrawer">
+      <button type="button" class="btn btn-outline" onclick="toggleSyncMenu()" style="font-size: 14px; padding: 10px; color: #64748b;">
+        ⚙️ เมนูจัดการไฟล์ / ส่งออกข้อมูล (แตะเพื่อเปิด-ปิด)
+      </button>
+      <div id="syncMenuButtons" class="hidden" style="margin-top: 10px;">
+        <button type="button" class="btn btn-warning" onclick="reloadNewFile()" style="margin-bottom: 10px;">🔄 โหลดไฟล์รายชื่อใหม่</button>
+        <button type="button" class="btn btn-primary" onclick="exportToDrive()">☁ บันทึกส่งไฟล์ขึ้น Google Drive</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- หน้าจอ 2: รายชื่อสมาชิกแยกโซน A-E -->
+  <div id="listSection" class="hidden">
+    <button type="button" class="btn btn-outline" onclick="showHomeScreen()" style="margin-bottom: 10px; padding: 10px;">
+      🏠 กลับหน้าหลัก
+    </button>
+    <div class="zone-tabs" id="zoneTabs">
+      <button class="zone-tab active" onclick="filterZone('ALL', this)">ทั้งหมด</button>
+      <button class="zone-tab" onclick="filterZone('A', this)">โซน A</button>
+      <button class="zone-tab" onclick="filterZone('B', this)">โซน B</button>
+      <button class="zone-tab" onclick="filterZone('C', this)">โซน C</button>
+      <button class="zone-tab" onclick="filterZone('D', this)">โซน D</button>
+      <button class="zone-tab" onclick="filterZone('E', this)">โซน E</button>
+    </div>
+    <input type="text" id="searchInput" placeholder="🔍 ค้นหารหัส หรือ ชื่อสมาชิก..." oninput="renderMemberList()" style="font-size: 16px; text-align: left; padding: 11px; border-width: 1px;">
+    <div id="memberListContainer"></div>
+  </div>
+
+  <!-- หน้าจอ 3: บันทึกเลขมิเตอร์รายบ้าน -->
+  <div id="meterSection" class="hidden">
+    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+      <button class="btn btn-outline" onclick="backFromDetail()" style="flex: 1; padding: 10px;">⬅ กลับ</button>
+      <button class="btn btn-outline" onclick="openNavigation()" style="flex: 1; padding: 10px;">🧭 นำทาง</button>
+    </div>
+
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="card-title" id="memberTitle" style="margin:0;">A0001 - ชื่อสมาชิก</div>
+        <span style="font-size: 14px; background: #eff6ff; padding: 4px 10px; border-radius: 8px; color: #1e3a8a; font-weight: bold;">
+          เก่า: <span id="prevMeterDisplay">0000</span>
+        </span>
+      </div>
+      <div style="font-size: 14px; color: #64748b; margin: 4px 0 10px;" id="memberAddress">ที่อยู่: -</div>
+
+      <button type="button" class="btn btn-primary" id="openCameraBtn" onclick="openCamera()">
+        📷 เปิดกล้องถ่ายรูปหน้าปัดมิเตอร์
+      </button>
+
+      <div class="camera-stage hidden" id="cameraStage">
+        <video id="cameraStream" autoplay playsinline muted></video>
+        <div style="display: flex;">
+          <button type="button" onclick="takePhotoAndRunAI()" style="flex: 2; padding: 13px; background: #16a34a; color: #fff; border: none; font-weight: bold; font-size: 16.5px;">
+            📸 ถ่ายภาพ & ให้ AI อ่านเลข
+          </button>
+          <button type="button" onclick="closeCamera()" style="flex: 1; padding: 13px; background: #dc2626; color: #fff; border: none; font-weight: bold; font-size: 15px;">
+            ✖ ปิด
+          </button>
+        </div>
+      </div>
+      <canvas id="captureCanvas" class="hidden"></canvas>
+
+      <img id="capturedPhoto" class="hidden" alt="ภาพหน้าปัดมิเตอร์">
+
+      <div id="aiStatusText" style="font-size: 14.5px; color: #d97706; font-weight: bold; margin-bottom: 6px; text-align: center;" class="hidden">
+        ⏳ กำลังให้ AI อ่านตัวเลขหน้าปัด...
+      </div>
+
+      <input type="number" id="currentMeterInput" placeholder="กรอกหรือรอ AI ใส่เลข..." inputmode="numeric">
+
+      <button type="button" id="unlockEditBtn" class="btn btn-warning hidden" onclick="unlockWithPin()" style="margin-bottom: 10px; font-size: 15px; padding: 10px;">
+        🔓 ปลดล็อกแก้ไขตัวเลข (ใส่รหัส 1234)
+      </button>
+
+      <div id="gpsDisplay" style="font-size: 13.5px; color: #475569; background: #f8fafc; padding: 6px 10px; border-radius: 8px; margin-bottom: 6px; border: 1px solid #e2e8f0;">
+        📍 พิกัด GPS: รอจับตำแหน่งหน้างาน...
+      </div>
+      <button type="button" id="avgGpsBtn" class="btn btn-outline" onclick="startHighAccuracyGPS()" style="font-size: 14px; padding: 8px; margin-bottom: 10px; border-color: #0284c7; color: #0284c7;">
+        🎯 จับพิกัดละเอียด (ยืนนิ่งเฉลี่ย 15 วินาที)
+      </button>
+
+      <div class="note-grid">
+        <button type="button" class="note-chip selected" onclick="selectNote('ปกติ', this)">🟢 ปกติ</button>
+        <button type="button" class="note-chip" onclick="selectNote('ท่อรั่ว / น้ำซึม', this)">💧 ท่อรั่ว / น้ำซึม</button>
+        <button type="button" class="note-chip" onclick="selectNote('กระจกมิเตอร์มัว', this)">🌫 กระจกมัว</button>
+        <button type="button" class="note-chip" onclick="selectNote('มิเตอร์ไม่หมุน', this)">🛑 ไม่หมุน</button>
+        <button type="button" class="note-chip" onclick="selectNote('บ้านปิด / เข้าไม่ถึง', this)">🔒 บ้านปิด</button>
+        <button type="button" class="note-chip" onclick="selectNote('CUSTOM', this)">✏ อื่นๆ</button>
+      </div>
+      <input type="text" id="customNoteInput" class="hidden" placeholder="พิมพ์หมายเหตุเพิ่มเติม..." style="font-size: 15px; text-align: left; padding: 10px; border-width: 1px;">
+
+      <button type="button" id="saveMemberBtn" class="btn btn-success" onclick="saveCurrentMember()" style="margin-top: 6px; font-size: 18px;">
+        💾 บันทึกข้อมูลบ้านนี้
+      </button>
+    </div>
+  </div>
+
+</div>
+<script>
+  let syncPayload = { village_name: 'ระบบประปาหมู่บ้าน', billing_month: '', gemini_api_key: '', members: [] };
+  let membersData = [];
+  let currentZone = 'ALL';
+  let currentIndex = -1;
+  let cameFromQr = false;
+  let selectedNote = 'ปกติ';
+  let currentLat = null;
+  let currentLng = null;
+  let videoStream = null;
+  let qrStream = null;
+  let qrAnimFrame = null;
+  let gpsWatchId = null;
+  let isUnlockedForEdit = false;
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const saved = localStorage.getItem('water_meter_v35_cache');
+    if (saved) {
+      try {
+        syncPayload = JSON.parse(saved);
+        membersData = syncPayload.members || [];
+        if (membersData.length > 0) showHomeScreen();
+      } catch (e) {}
+    }
+  });
+
+  document.getElementById('fileInput').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const parsed = JSON.parse(evt.target.result);
+        if (Array.isArray(parsed)) {
+          syncPayload = { village_name: 'ระบบประปาหมู่บ้าน', billing_month: '', gemini_api_key: '', members: parsed };
+        } else {
+          syncPayload = {
+            village_name: parsed.village_name || 'ระบบประปาหมู่บ้าน',
+            billing_month: parsed.billing_month || '',
+            gemini_api_key: parsed.gemini_api_key || '',
+            members: parsed.members || parsed.data || []
+          };
+        }
+        membersData = syncPayload.members;
+        if (membersData.length === 0) {
+          alert('ไม่พบข้อมูลสมาชิกในไฟล์ กรุณาตรวจสอบไฟล์อีกครั้ง');
+          return;
+        }
+        membersData.forEach(m => {
+          if (m.already_billed && (m.current_meter === undefined || m.current_meter === '')) {
+            m.current_meter = m.billed_meter;
+            m.is_done = true;
+            m.from_server = true;
+          }
+        });
+        saveCache();
+        showHomeScreen();
+      } catch (err) {
+        alert('รูปแบบไฟล์ไม่ถูกต้อง: ' + err.message);
+      }
+    };
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  function saveCache() {
+    syncPayload.members = membersData;
+    localStorage.setItem('water_meter_v35_cache', JSON.stringify(syncPayload));
+  }
+
+  function showHomeScreen() {
+    stopQrScanner();
+    closeCamera();
+    document.getElementById('importCard').classList.add('hidden');
+    document.getElementById('listSection').classList.add('hidden');
+    document.getElementById('meterSection').classList.add('hidden');
+    document.getElementById('homeSection').classList.remove('hidden');
+    updateProgress();
+  }
+
+  function openListScreen() {
+    stopQrScanner();
+    document.getElementById('homeSection').classList.add('hidden');
+    document.getElementById('meterSection').classList.add('hidden');
+    document.getElementById('listSection').classList.remove('hidden');
+    renderMemberList();
+  }
+
+  function updateProgress() {
+    const total = membersData.length;
+    const doneCount = membersData.filter(m => m.is_done).length;
+    const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+    const vName = syncPayload.village_name || 'ระบบประปาหมู่บ้าน';
+    const bMonth = syncPayload.billing_month ? `รอบเดือน ${syncPayload.billing_month}` : 'รอบบิลปัจจุบัน';
+
+    document.getElementById('headerVillageTitle').innerText = `💧 ${vName}`;
+    document.getElementById('headerSubtitle').innerText = `${bMonth} | คืบหน้า ${pct}%`;
+    document.getElementById('progressBadge').innerText = `${doneCount} / ${total}`;
+
+    document.getElementById('homeVillageName').innerText = vName;
+    document.getElementById('homeBillingMonth').innerText = bMonth;
+    document.getElementById('homeProgressBar').style.width = `${pct}%`;
+    document.getElementById('homeProgressText').innerText = `จดแล้ว ${doneCount} จากทั้งหมด ${total} หลัง (เหลือ ${total - doneCount} หลัง)`;
+  }
+
+  function filterZone(zone, btn) {
+    currentZone = zone;
+    document.querySelectorAll('.zone-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderMemberList();
+  }
+
+  function renderMemberList() {
+    const keyword = document.getElementById('searchInput').value.toLowerCase();
+    const container = document.getElementById('memberListContainer');
+    container.innerHTML = '';
+
+    membersData.forEach((m, idx) => {
+      const code = String(m.code || m.member_code || `M${idx+1}`);
+      const name = String(m.name || m.member_name || 'ไม่ระบุชื่อ');
+      const zone = String(m.zone || code.charAt(0) || '').toUpperCase();
+      const prev = m.prev_meter ?? 0;
+
+      if (currentZone !== 'ALL' && !zone.includes(currentZone)) return;
+      if (keyword && !code.toLowerCase().includes(keyword) && !name.toLowerCase().includes(keyword)) return;
+
+      const div = document.createElement('div');
+      div.className = 'member-item' + (m.is_done ? ' done' : '');
+      div.onclick = () => { cameFromQr = false; openMeterDetail(idx); };
+      const badgeTag = m.is_edited ? ' <span style="color:#d97706;font-size:13px;">(แก้ไขแล้ว)</span>' : '';
+      div.innerHTML = `
+        <div>
+          <div style="font-weight:bold; color:#0f172a;">${code} - ${name}${badgeTag}</div>
+          <div style="font-size:14px; color:#64748b;">เก่า: ${prev} ${m.is_done ? ' | ปัจจุบัน: <b style="color:#16a34a;">' + m.current_meter + '</b>' : ''}</div>
+        </div>
+        <div style="font-size:20px;">${m.is_done ? '✅' : '➡️'}</div>
+      `;
+      container.appendChild(div);
+    });
+  }
+  async function startQrScanner() {
+    const stage = document.getElementById('qrScannerStage');
+    const video = document.getElementById('qrVideo');
+    const openBtn = document.getElementById('openQrBtn');
+
+    try {
+      qrStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      video.srcObject = qrStream;
+      stage.classList.remove('hidden');
+      openBtn.classList.add('hidden');
+      qrAnimFrame = requestAnimationFrame(scanQrTick);
+    } catch (err) {
+      alert('ไม่สามารถเปิดกล้องสแกน QR ได้: ' + err.message);
+    }
+  }
+
+  function stopQrScanner() {
+    if (qrAnimFrame) { cancelAnimationFrame(qrAnimFrame); qrAnimFrame = null; }
+    if (qrStream) {
+      qrStream.getTracks().forEach(t => t.stop());
+      qrStream = null;
+    }
+    document.getElementById('qrScannerStage').classList.add('hidden');
+    document.getElementById('openQrBtn').classList.remove('hidden');
+  }
+
+    let nativeQrDetector = null;
+  if ('BarcodeDetector' in window) {
+    try { nativeQrDetector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {}
+  }
+
+  async function scanQrTick() {
+    const video = document.getElementById('qrVideo');
+    if (!qrStream) return;
+
+    if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+      let detectedText = '';
+
+      if (nativeQrDetector) {
+        try {
+          const barcodes = await nativeQrDetector.detect(video);
+          if (barcodes && barcodes.length > 0) {
+            detectedText = barcodes[0].rawValue || '';
+          }
+        } catch (e) {}
+      }
+
+      if (!detectedText && typeof jsQR === 'function') {
+        const canvas = document.getElementById('qrCanvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const qrResult = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
+        if (qrResult && qrResult.data) {
+          detectedText = qrResult.data;
+        }
+      }
+
+      if (detectedText) {
+        const scannedCode = detectedText.trim().toUpperCase();
+        const foundIdx = membersData.findIndex(m => String(m.code || m.member_code || '').trim().toUpperCase() === scannedCode);
+        if (foundIdx !== -1) {
+          stopQrScanner();
+          cameFromQr = true;
+          openMeterDetail(foundIdx);
+          return;
+        } else {
+          alert('⚠️ สแกนได้รหัส "' + scannedCode + '" แต่ไม่พบในรายชื่อสมาชิกที่โหลดไว้');
+        }
+      }
+    }
+    qrAnimFrame = requestAnimationFrame(scanQrTick);
+  }
+
+  function openMeterDetail(idx) {
+    currentIndex = idx;
+    isUnlockedForEdit = false;
+    const m = membersData[idx];
+
+    document.getElementById('memberTitle').innerText = `${m.code} - ${m.name}`;
+    document.getElementById('memberAddress').innerText = `ที่อยู่: ${m.address || '-'}`;
+    document.getElementById('prevMeterDisplay').innerText = m.prev_meter ?? 0;
+
+    const inputEl = document.getElementById('currentMeterInput');
+    const camBtn = document.getElementById('openCameraBtn');
+    const unlockBtn = document.getElementById('unlockEditBtn');
+    const saveBtn = document.getElementById('saveMemberBtn');
+    const statusText = document.getElementById('aiStatusText');
+
+    inputEl.value = m.current_meter ?? '';
+    statusText.classList.add('hidden');
+    closeCamera();
+
+    const imgEl = document.getElementById('capturedPhoto');
+    if (m.photo_base64) {
+      imgEl.src = m.photo_base64;
+      imgEl.classList.remove('hidden');
+    } else {
+      imgEl.classList.add('hidden');
+    }
+
+    if (m.is_done) {
+      inputEl.readOnly = true;
+      inputEl.style.background = '#e2e8f0';
+      camBtn.classList.add('hidden');
+      unlockBtn.classList.remove('hidden');
+      saveBtn.classList.add('hidden');
+    } else {
+      inputEl.readOnly = false;
+      inputEl.style.background = '#ffffff';
+      camBtn.classList.remove('hidden');
+      unlockBtn.classList.add('hidden');
+      saveBtn.classList.remove('hidden');
+    }
+
+    currentLat = m.lat || null;
+    currentLng = m.lng || null;
+    document.getElementById('gpsDisplay').style.color = '#475569';
+    document.getElementById('gpsDisplay').innerText = (currentLat && currentLng)
+      ? `📍 พิกัด GPS: ${currentLat}, ${currentLng}`
+      : '📍 พิกัด GPS: รอจับตำแหน่งหน้างาน...';
+
+    selectedNote = m.note || 'ปกติ';
+    document.querySelectorAll('.note-chip').forEach(c => {
+      c.classList.toggle('selected', c.innerText.includes(selectedNote));
+    });
+    document.getElementById('customNoteInput').classList.add('hidden');
+
+    document.getElementById('homeSection').classList.add('hidden');
+    document.getElementById('listSection').classList.add('hidden');
+    document.getElementById('meterSection').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  function backFromDetail() {
+    closeCamera();
+    if (cameFromQr) {
+      showHomeScreen();
+    } else {
+      openListScreen();
+    }
+  }
+
+  function unlockWithPin() {
+    const pin = prompt('🔒 บ้านนี้บันทึกข้อมูลแล้ว\nหากต้องการแก้ไขตัวเลข กรุณาใส่รหัสผ่าน (1234):');
+    if (pin === null) return;
+    if (pin.trim() === '1234') {
+      isUnlockedForEdit = true;
+      const m = membersData[currentIndex];
+      if (m.old_curr_meter === undefined || m.old_curr_meter === null) {
+        m.old_curr_meter = m.current_meter;
+      }
+      m.is_edited = true;
+      saveCache();
+
+      const inputEl = document.getElementById('currentMeterInput');
+      inputEl.readOnly = false;
+      inputEl.style.background = '#ffffff';
+      document.getElementById('openCameraBtn').classList.remove('hidden');
+      document.getElementById('unlockEditBtn').classList.add('hidden');
+      document.getElementById('saveMemberBtn').classList.remove('hidden');
+      alert('✅ ปลดล็อกสำเร็จ (การแก้ไขนี้จะถูกส่งเข้าประวัติ Logs บนคอมพิวเตอร์)');
+    } else {
+      alert('❌ รหัสผ่านไม่ถูกต้อง ไม่สามารถแก้ไขข้อมูลได้');
+    }
+  }
+  async function openCamera() {
+    fetchGPS();
+    try {
+      videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      document.getElementById('cameraStream').srcObject = videoStream;
+      document.getElementById('cameraStage').classList.remove('hidden');
+      document.getElementById('openCameraBtn').classList.add('hidden');
+      document.getElementById('capturedPhoto').classList.add('hidden');
+    } catch (err) {
+      alert('ไม่สามารถเปิดกล้องได้: ' + err.message);
+    }
+  }
+
+  function closeCamera() {
+    if (videoStream) {
+      videoStream.getTracks().forEach(t => t.stop());
+      videoStream = null;
+    }
+    document.getElementById('cameraStage').classList.add('hidden');
+    if (!membersData[currentIndex]?.is_done || isUnlockedForEdit) {
+      document.getElementById('openCameraBtn').classList.remove('hidden');
+    }
+  }
+
+  async function takePhotoAndRunAI() {
+    const video = document.getElementById('cameraStream');
+    if (!videoStream || video.readyState !== video.HAVE_ENOUGH_DATA) return;
+
+    const maxW = 1024;
+    const scale = Math.min(1, maxW / video.videoWidth);
+    const canvas = document.getElementById('captureCanvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const photoDataUrl = canvas.toDataURL('image/jpeg', 0.90);
+    closeCamera();
+
+    const imgEl = document.getElementById('capturedPhoto');
+    imgEl.src = photoDataUrl;
+    imgEl.classList.remove('hidden');
+
+    const statusText = document.getElementById('aiStatusText');
+    statusText.classList.remove('hidden');
+    statusText.style.color = '#d97706';
+    statusText.innerText = '⏳ AI กำลังวิเคราะห์ภาพ (รองรับทุกมุม/กลับหัว/ทุกขนาดหลัก)...';
+
+    const apiKey = (syncPayload.gemini_api_key || '').trim();
+    if (!apiKey) {
+      statusText.style.color = '#2563eb';
+      statusText.innerText = '📸 ถ่ายภาพแล้ว กรุณากรอกเลขมิเตอร์ด้านล่าง (ไม่พบ API Key)';
+      return;
+    }
+
+    try {
+      const base64Only = photoDataUrl.split(',')[1];
+      const promptText = `Look at this water meter image. Note that the photo might be upside down, sideways, or tilted—mentally orient the meter dial upright first. Read ONLY the main integer cubic-meter counter digits (ignore red decimal digits or small spinning dials). The counter may have 1 to 6 integer digits depending on the meter model. Return ONLY the integer digits (e.g., 0302 or 12456). No words, no explanation.`;
+
+      const apiUrl = 'https://generativelanguage.' + 'googleapis.com' + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + encodeURIComponent(apiKey);
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: promptText },
+              { inline_data: { mime_type: 'image/jpeg', data: base64Only } }
+            ]
+          }]
+        })
+      });
+
+      const result = await response.json();
+      if (result.error) {
+        statusText.style.color = '#dc2626';
+        statusText.innerText = '⚠️ API Error: ' + result.error.message;
+        return;
+      }
+
+      const rawReply = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleanDigits = rawReply.replace(/\D/g, '');
+
+      if (cleanDigits.length > 0) {
+        document.getElementById('currentMeterInput').value = cleanDigits;
+        statusText.style.color = '#16a34a';
+        statusText.innerText = `✅ AI อ่านได้เลข: ${cleanDigits}`;
+      } else {
+        statusText.style.color = '#dc2626';
+        statusText.innerText = '⚠️ AI อ่านตัวเลขไม่ได้ กรุณาพิมพ์ตัวเลขตามรูปด้านบน';
+      }
+    } catch (err) {
+      statusText.style.color = '#dc2626';
+      statusText.innerText = '⚠️ เชื่อมต่อ AI ไม่ได้ กรุณาพิมพ์ตัวเลขตามรูปด้านบน';
+    }
+  }
+
+  function fetchGPS() {
+    const gpsEl = document.getElementById('gpsDisplay');
+    gpsEl.innerText = '📍 กำลังจับพิกัด GPS...';
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        currentLat = pos.coords.latitude.toFixed(6);
+        currentLng = pos.coords.longitude.toFixed(6);
+        const acc = Math.round(pos.coords.accuracy || 0);
+        gpsEl.innerText = `📍 พิกัด: ${currentLat}, ${currentLng} (คลาดเคลื่อน ±${acc} ม.)`;
+      },
+      () => { gpsEl.innerText = '📍 จับพิกัด GPS ไม่สำเร็จ'; },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+  function startHighAccuracyGPS() {
+    if (!navigator.geolocation) {
+      alert('อุปกรณ์ไม่รองรับ GPS');
+      return;
+    }
+    if (gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+
+    const gpsEl = document.getElementById('gpsDisplay');
+    const btn = document.getElementById('avgGpsBtn');
+    let samples = [];
+    let secondsLeft = 15;
+
+    btn.disabled = true;
+    gpsEl.style.color = '#0284c7';
+    gpsEl.innerText = `🛰️ กรุณายืนนิ่งเหนือมิเตอร์... (เหลือเวลา ${secondsLeft} วินาที)`;
+
+    gpsWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        samples.push({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: pos.coords.accuracy || 10
+        });
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+    );
+
+    const timer = setInterval(() => {
+      secondsLeft--;
+      if (secondsLeft > 0) {
+        gpsEl.innerText = `🛰️ กำลังเฉลี่ยสัญญาณดาวเทียม (${samples.length} จุด)... เหลือ ${secondsLeft} วิ`;
+      } else {
+        clearInterval(timer);
+        if (gpsWatchId !== null) {
+          navigator.geolocation.clearWatch(gpsWatchId);
+          gpsWatchId = null;
+        }
+        btn.disabled = false;
+
+        if (samples.length > 0) {
+          let sumLat = 0, sumLng = 0, sumWeight = 0, bestAcc = 999;
+          samples.forEach(s => {
+            const w = 1 / Math.max(1, s.acc * s.acc);
+            sumLat += s.lat * w;
+            sumLng += s.lng * w;
+            sumWeight += w;
+            if (s.acc < bestAcc) bestAcc = s.acc;
+          });
+          currentLat = (sumLat / sumWeight).toFixed(6);
+          currentLng = (sumLng / sumWeight).toFixed(6);
+          gpsEl.style.color = '#16a34a';
+          gpsEl.innerText = `✅ พิกัดละเอียด: ${currentLat}, ${currentLng} (แม่นยำสุด ±${Math.round(bestAcc)} ม.)`;
+        } else {
+          gpsEl.style.color = '#dc2626';
+          gpsEl.innerText = '⚠️ รับสัญญาณดาวเทียมไม่สำเร็จ กรุณาลองใหม่ในที่โล่ง';
+        }
+      }
+    }, 1000);
+  }
+
+  function openNavigation() {
+    const m = membersData[currentIndex];
+    if (m.lat && m.lng) {
+      window.location.href = `google.navigation:q=${m.lat},${m.lng}`;
+    } else {
+      alert('บ้านนี้ยังไม่มีพิกัด GPS บันทึกไว้ในระบบ');
+    }
+  }
+
+  function selectNote(note, btn) {
+    document.querySelectorAll('.note-chip').forEach(c => c.classList.remove('selected'));
+    btn.classList.add('selected');
+    const customInput = document.getElementById('customNoteInput');
+    if (note === 'CUSTOM') {
+      selectedNote = '';
+      customInput.classList.remove('hidden');
+      customInput.focus();
+    } else {
+      selectedNote = note;
+      customInput.classList.add('hidden');
+    }
+  }
+
+  function saveCurrentMember() {
+    const val = document.getElementById('currentMeterInput').value.trim();
+    if (val === '') {
+      alert('กรุณากรอกเลขมิเตอร์ปัจจุบันก่อนบันทึก');
+      return;
+    }
+    const m = membersData[currentIndex];
+    const customText = document.getElementById('customNoteInput').value.trim();
+    const finalNote = selectedNote || customText || 'ปกติ';
+    const imgEl = document.getElementById('capturedPhoto');
+
+    if (isUnlockedForEdit) {
+      m.is_edited = true;
+    }
+
+    m.current_meter = val;
+    m.note = finalNote;
+    m.lat = currentLat;
+    m.lng = currentLng;
+    m.is_done = true;
+    m.has_mobile_record = true;
+    if (!imgEl.classList.contains('hidden') && imgEl.src.startsWith('data:image')) {
+      m.photo_base64 = imgEl.src;
+    }
+
+    saveCache();
+    alert('✅ บันทึกข้อมูลเรียบร้อยแล้ว');
+    backFromDetail();
+  }
+
+  function toggleSyncMenu() {
+    document.getElementById('syncMenuButtons').classList.toggle('hidden');
+  }
+
+  function reloadNewFile() {
+    if (confirm('ต้องการโหลดไฟล์รายชื่อใหม่ใช่หรือไม่?')) {
+      localStorage.removeItem('water_meter_v35_cache');
+      location.reload();
+    }
+  }
+
+  function exportToDrive() {
+    if (!membersData || membersData.length === 0) {
+      alert('⚠ ยังไม่มีข้อมูลสมาชิกในระบบ');
+      return;
+    }
+
+    const now = new Date();
+    const fallbackMonth = `${now.getFullYear() + 543}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const billingMonth = syncPayload.billing_month || fallbackMonth;
+
+    const formattedRecords = membersData
+      .filter(m => m.has_mobile_record || m.is_edited)
+      .map(m => ({
+        code: m.code || '',
+        prev_meter: Number(m.prev_meter ?? 0),
+        curr_meter: Number(m.current_meter),
+        old_curr_meter: m.old_curr_meter !== undefined ? Number(m.old_curr_meter) : null,
+        is_edited: Boolean(m.is_edited),
+        note: m.note || 'ปกติ',
+        lat: m.lat || null,
+        lng: m.lng || null,
+        photo_base64: m.photo_base64 || ''
+      }));
+
+    if (formattedRecords.length === 0) {
+      alert('⚠ ยังไม่มีรายการที่จดใหม่หรือแก้ไขในมือถือ');
+      return;
+    }
+
+    const finalPayload = {
+      billing_month: billingMonth,
+      exported_at: now.toISOString(),
+      records: formattedRecords
+    };
+
+    const dataStr = JSON.stringify(finalPayload, null, 2);
+    const filename = `mobile_meter_result_${now.toISOString().slice(0, 10)}.json`;
+
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveJsonToDrive === 'function') {
+      window.AndroidBridge.saveJsonToDrive(filename, dataStr);
+    } else {
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  }
+</script>
+</body>
+</html>
