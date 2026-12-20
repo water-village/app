@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#0f172a">
-  <title>แอปจดมิเตอร์หน้างาน AI + QR + GPS</title>
+  <title>แอปจดมิเตอร์หน้างาน AI + QR + GPS (Dual-Sync)</title>
   <script>
     (function() {
       var s = document.createElement('script');
@@ -35,6 +35,8 @@
       font-size: 17px; font-weight: bold; cursor: pointer; transition: 0.2s;
     }
     .btn-primary { background: #2563eb; color: #fff; }
+    .btn-cloud { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: #fff; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25); }
+    .btn-cloud-send { background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #fff; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25); }
     .btn-success { background: #16a34a; color: #fff; }
     .btn-warning { background: #d97706; color: #fff; }
     .btn-outline { background: #f8fafc; color: #334155; border: 1.5px solid #cbd5e1; }
@@ -85,6 +87,7 @@
     }
     .note-chip.selected { background: #dbeafe; border-color: #2563eb; font-weight: bold; }
     .hidden-admin-drawer { margin-top: 22px; border-top: 1px dashed #cbd5e1; padding-top: 12px; }
+    .divider-or { text-align: center; font-size: 14px; color: #64748b; margin: 14px 0; font-weight: bold; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -93,23 +96,31 @@
 <div class="app-header">
   <div>
     <h1 id="headerVillageTitle">💧 ระบบประปาหมู่บ้าน</h1>
-    <span id="headerSubtitle">กรุณานำเข้าไฟล์ข้อมูลสมาชิกก่อนเริ่มงาน</span>
+    <span id="headerSubtitle">กรุณาโหลดข้อมูลสมาชิกก่อนเริ่มงาน</span>
   </div>
   <div class="badge-count" id="progressBadge">0 / 0</div>
 </div>
 
 <div class="container">
-
-  <!-- หน้าจอ 0: โหลดไฟล์ครั้งแรก -->
+  <!-- หน้าจอ 0: โหลดข้อมูลครั้งแรก (Dual-Sync: Cloud หรือ Google Drive) -->
   <div class="card" id="importCard">
     <div class="card-title">📂 ขั้นตอนที่ 1: โหลดรายชื่อสมาชิก</div>
     <p style="font-size: 15px; color: #475569; margin-top: 0;">
-      กดเลือกไฟล์ <b>mobile_sync_data.json</b> จาก Google Drive หรือโฟลเดอร์ดาวน์โหลด
+      <b>ทางหลัก:</b> กดดึงรายชื่อล่าสุดจากอินเทอร์เน็ต (Cloud) ได้ทันที
+    </p>
+    <button type="button" class="btn btn-cloud" id="btnFetchCloudInit" onclick="fetchFromCloud(false)">
+      ☁️ ดึงรายชื่อล่าสุดจาก Cloud ออนไลน์
+    </button>
+
+    <div class="divider-or">— หรือเลือกไฟล์สำรองจาก Google Drive —</div>
+
+    <p style="font-size: 14.5px; color: #64748b; margin-top: 0; margin-bottom: 8px;">
+      เลือกไฟล์ <b>mobile_sync_data.json</b> จาก Google Drive หรือโฟลเดอร์ดาวน์โหลด
     </p>
     <input type="file" id="fileInput" accept=".json,.csv,.txt" style="width: 100%; padding: 10px; border: 1px dashed #2563eb; border-radius: 10px;">
   </div>
 
-  <!-- หน้าจอ 1: หน้าหลัก (Dashboard ชื่อหมู่บ้าน + ปุ่มสแกน QR + ปุ่มดูรายชื่อ) -->
+  <!-- หน้าจอ 1: หน้าหลัก -->
   <div id="homeSection" class="hidden">
     <div class="card" style="text-align: center; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
       <div style="font-size: 14px; color: #2563eb; font-weight: bold;" id="homeBillingMonth">รอบบิล: -</div>
@@ -122,7 +133,6 @@
       </div>
     </div>
 
-    <!-- กล้องสแกน QR Code หน้ามิเตอร์ -->
     <div class="camera-stage hidden" id="qrScannerStage">
       <video id="qrVideo" autoplay playsinline muted></video>
       <div class="qr-guide"></div>
@@ -144,16 +154,28 @@
     </button>
 
     <div class="hidden-admin-drawer" id="adminDrawer">
-      <button type="button" class="btn btn-outline" onclick="toggleSyncMenu()" style="font-size: 14px; padding: 10px; color: #64748b;">
-        ⚙️ เมนูจัดการไฟล์ / ส่งออกข้อมูล (แตะเพื่อเปิด-ปิด)
+      <button type="button" class="btn btn-outline" onclick="toggleSyncMenu()" style="font-size: 14.5px; padding: 11px; color: #334155;">
+        ⚙️ เมนูซิงค์ข้อมูล / ส่งงานกลับคอมพิวเตอร์ (แตะเปิด-ปิด)
       </button>
-      <div id="syncMenuButtons" class="hidden" style="margin-top: 10px;">
-        <button type="button" class="btn btn-warning" onclick="reloadNewFile()" style="margin-bottom: 10px;">🔄 โหลดไฟล์รายชื่อใหม่</button>
-        <button type="button" class="btn btn-primary" onclick="exportToDrive()">☁ บันทึกส่งไฟล์ขึ้น Google Drive</button>
+      <div id="syncMenuButtons" class="hidden" style="margin-top: 10px; background: #fff; padding: 12px; border-radius: 12px; border: 1px solid #cbd5e1;">
+        <div style="font-size: 14px; font-weight: bold; color: #4f46e5; margin-bottom: 6px;">☁️ ทางหลัก: ซิงค์ออนไลน์เข้าคอมพิวเตอร์</div>
+        <button type="button" class="btn btn-cloud-send" id="btnPushCloud" onclick="pushResultsToCloud()" style="margin-bottom: 8px;">
+          ☁️ ส่งยอดจดขึ้น Cloud ออนไลน์ทันที
+        </button>
+        <button type="button" class="btn btn-cloud" onclick="fetchFromCloud(true)" style="margin-bottom: 12px; font-size: 15px; padding: 11px;">
+          🔄 ดึงรายชื่อล่าสุดจาก Cloud ใหม่
+        </button>
+
+        <div style="font-size: 14px; font-weight: bold; color: #2563eb; margin-bottom: 6px; border-top: 1px dashed #cbd5e1; padding-top: 10px;">📁 ทางสำรอง: ผ่าน Google Drive</div>
+        <button type="button" class="btn btn-primary" onclick="exportToDrive()" style="margin-bottom: 8px; font-size: 15.5px; padding: 12px;">
+          💾 บันทึกส่งไฟล์สำรองลง Google Drive
+        </button>
+        <button type="button" class="btn btn-warning" onclick="reloadNewFile()" style="font-size: 15px; padding: 11px;">
+          📂 สลับไปเลือกไฟล์ JSON จากเครื่อง
+        </button>
       </div>
     </div>
   </div>
-
   <!-- หน้าจอ 2: รายชื่อสมาชิกแยกโซน A-E -->
   <div id="listSection" class="hidden">
     <button type="button" class="btn btn-outline" onclick="showHomeScreen()" style="margin-bottom: 10px; padding: 10px;">
@@ -203,7 +225,6 @@
         </div>
       </div>
       <canvas id="captureCanvas" class="hidden"></canvas>
-
       <img id="capturedPhoto" class="hidden" alt="ภาพหน้าปัดมิเตอร์">
 
       <div id="aiStatusText" style="font-size: 14.5px; color: #d97706; font-weight: bold; margin-bottom: 6px; text-align: center;" class="hidden">
@@ -238,9 +259,11 @@
       </button>
     </div>
   </div>
-
 </div>
 <script>
+  const CLOUD_TARGET_HTTP = 'http://atwebpages.com';
+  const CLOUD_SECRET_KEY = 'water2026';
+
   let syncPayload = { village_name: 'ระบบประปาหมู่บ้าน', billing_month: '', gemini_api_key: '', members: [] };
   let membersData = [];
   let currentZone = 'ALL';
@@ -254,6 +277,77 @@
   let qrAnimFrame = null;
   let gpsWatchId = null;
   let isUnlockedForEdit = false;
+
+  async function callCloudBridge(action, method = 'GET', bodyStr = null) {
+    const targetUrl = `${CLOUD_TARGET_HTTP}?action=${encodeURIComponent(action)}&key=${encodeURIComponent(CLOUD_SECRET_KEY)}&t=${Date.now()}`;
+    const isHttpsPage = window.location.protocol === 'https:';
+    const urlsToTry = isHttpsPage
+      ? ['https://corsproxy.' + 'io/?' + encodeURIComponent(targetUrl), targetUrl]
+      : [targetUrl];
+
+    let lastErr = null;
+    for (const u of urlsToTry) {
+      try {
+        const opts = { method: method };
+        if (bodyStr) {
+          opts.headers = { 'Content-Type': 'application/json' };
+          opts.body = bodyStr;
+        }
+        const res = await fetch(u, opts);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('เชื่อมต่อ Cloud ไม่สำเร็จ');
+  }
+
+  function applyLoadedPayload(parsed) {
+    if (Array.isArray(parsed)) {
+      syncPayload = { village_name: 'ระบบประปาหมู่บ้าน', billing_month: '', gemini_api_key: '', members: parsed };
+    } else {
+      syncPayload = {
+        village_name: parsed.village_name || 'ระบบประปาหมู่บ้าน',
+        billing_month: parsed.billing_month || '',
+        gemini_api_key: parsed.gemini_api_key || '',
+        members: parsed.members || parsed.data || []
+      };
+    }
+    membersData = syncPayload.members;
+    if (membersData.length === 0) {
+      alert('⚠️ ไม่พบข้อมูลสมาชิก กรุณากดส่งรายชื่อขึ้น Cloud จากคอมพิวเตอร์ก่อน');
+      return false;
+    }
+    membersData.forEach(m => {
+      if (m.already_billed && (m.current_meter === undefined || m.current_meter === '')) {
+        m.current_meter = m.billed_meter;
+        m.is_done = true;
+        m.from_server = true;
+      }
+    });
+    saveCache();
+    showHomeScreen();
+    return true;
+  }
+
+  async function fetchFromCloud(isConfirm) {
+    if (isConfirm && !confirm('ต้องการดึงรายชื่อล่าสุดจาก Cloud มาทับข้อมูลในเครื่องใช่หรือไม่?')) return;
+    const btn = document.getElementById('btnFetchCloudInit');
+    if (btn) { btn.disabled = true; btn.innerText = '⏳ กำลังดึงข้อมูลจาก Cloud...'; }
+    try {
+      const data = await callCloudBridge('get_members', 'GET');
+      if (data && data.status === 'error') {
+        alert('⚠️ ' + (data.message || 'ยังไม่มีข้อมูลบน Cloud'));
+      } else if (applyLoadedPayload(data)) {
+        alert('✅ ดึงข้อมูลสมาชิก (' + membersData.length + ' ราย) จาก Cloud สำเร็จ!');
+      }
+    } catch (err) {
+      alert('⚠️ ดึงข้อมูลจาก Cloud ไม่สำเร็จ: ' + err.message + '\n(สามารถกดเลือกไฟล์จาก Google Drive ด้านล่างแทนได้)');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerText = '☁️ ดึงรายชื่อล่าสุดจาก Cloud ออนไลน์'; }
+    }
+  }
 
   window.addEventListener('DOMContentLoaded', () => {
     const saved = localStorage.getItem('water_meter_v35_cache');
@@ -272,31 +366,7 @@
     const reader = new FileReader();
     reader.onload = function(evt) {
       try {
-        const parsed = JSON.parse(evt.target.result);
-        if (Array.isArray(parsed)) {
-          syncPayload = { village_name: 'ระบบประปาหมู่บ้าน', billing_month: '', gemini_api_key: '', members: parsed };
-        } else {
-          syncPayload = {
-            village_name: parsed.village_name || 'ระบบประปาหมู่บ้าน',
-            billing_month: parsed.billing_month || '',
-            gemini_api_key: parsed.gemini_api_key || '',
-            members: parsed.members || parsed.data || []
-          };
-        }
-        membersData = syncPayload.members;
-        if (membersData.length === 0) {
-          alert('ไม่พบข้อมูลสมาชิกในไฟล์ กรุณาตรวจสอบไฟล์อีกครั้ง');
-          return;
-        }
-        membersData.forEach(m => {
-          if (m.already_billed && (m.current_meter === undefined || m.current_meter === '')) {
-            m.current_meter = m.billed_meter;
-            m.is_done = true;
-            m.from_server = true;
-          }
-        });
-        saveCache();
-        showHomeScreen();
+        applyLoadedPayload(JSON.parse(evt.target.result));
       } catch (err) {
         alert('รูปแบบไฟล์ไม่ถูกต้อง: ' + err.message);
       }
@@ -369,16 +439,11 @@
       div.className = 'member-item' + (m.is_done ? ' done' : '');
       div.onclick = () => { cameFromQr = false; openMeterDetail(idx); };
       const badgeTag = m.is_edited ? ' <span style="color:#d97706;font-size:13px;">(แก้ไขแล้ว)</span>' : '';
-      div.innerHTML = `
-        <div>
-          <div style="font-weight:bold; color:#0f172a;">${code} - ${name}${badgeTag}</div>
-          <div style="font-size:14px; color:#64748b;">เก่า: ${prev} ${m.is_done ? ' | ปัจจุบัน: <b style="color:#16a34a;">' + m.current_meter + '</b>' : ''}</div>
-        </div>
-        <div style="font-size:20px;">${m.is_done ? '✅' : '➡️'}</div>
-      `;
+      div.innerHTML = `<div><div style="font-weight:bold; color:#0f172a;">${code} - ${name}${badgeTag}</div><div style="font-size:14px; color:#64748b;">เก่า: ${prev} ${m.is_done ? ' | ปัจจุบัน: <b style="color:#16a34a;">' + m.current_meter + '</b>' : ''}</div></div><div style="font-size:20px;">${m.is_done ? '✅' : '➡️'}</div>`;
       container.appendChild(div);
     });
   }
+
   async function startQrScanner() {
     const stage = document.getElementById('qrScannerStage');
     const video = document.getElementById('qrVideo');
@@ -408,7 +473,7 @@
     document.getElementById('openQrBtn').classList.remove('hidden');
   }
 
-    let nativeQrDetector = null;
+  let nativeQrDetector = null;
   if ('BarcodeDetector' in window) {
     try { nativeQrDetector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {}
   }
@@ -457,7 +522,6 @@
     }
     qrAnimFrame = requestAnimationFrame(scanQrTick);
   }
-
   function openMeterDetail(idx) {
     currentIndex = idx;
     isUnlockedForEdit = false;
@@ -588,7 +652,7 @@
     canvas.height = Math.round(video.videoHeight * scale);
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    const photoDataUrl = canvas.toDataURL('image/jpeg', 0.90);
+    const photoDataUrl = canvas.toDataURL('image/jpeg', 0.85);
     closeCamera();
 
     const imgEl = document.getElementById('capturedPhoto');
@@ -611,7 +675,7 @@
       const base64Only = photoDataUrl.split(',')[1];
       const promptText = `Look at this water meter image. Note that the photo might be upside down, sideways, or tilted—mentally orient the meter dial upright first. Read ONLY the main integer cubic-meter counter digits (ignore red decimal digits or small spinning dials). The counter may have 1 to 6 integer digits depending on the meter model. Return ONLY the integer digits (e.g., 0302 or 12456). No words, no explanation.`;
 
-      const apiUrl = 'https://generativelanguage.' + 'googleapis.com' + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + encodeURIComponent(apiKey);
+      const apiUrl = 'https://generativelanguage.' + 'googleapis.com' + '/v1beta/models/gemini-2.5-flash-lite:generateContent?key=' + encodeURIComponent(apiKey);
       const response = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -648,7 +712,6 @@
       statusText.innerText = '⚠️ เชื่อมต่อ AI ไม่ได้ กรุณาพิมพ์ตัวเลขตามรูปด้านบน';
     }
   }
-
   function fetchGPS() {
     const gpsEl = document.getElementById('gpsDisplay');
     gpsEl.innerText = '📍 กำลังจับพิกัด GPS...';
@@ -664,6 +727,7 @@
       { enableHighAccuracy: true, timeout: 10000 }
     );
   }
+
   function startHighAccuracyGPS() {
     if (!navigator.geolocation) {
       alert('อุปกรณ์ไม่รองรับ GPS');
@@ -731,7 +795,7 @@
   function openNavigation() {
     const m = membersData[currentIndex];
     if (m.lat && m.lng) {
-      window.location.href = `google.navigation:q=${m.lat},${m.lng}`;
+      window.open(`https://google.com{m.lat},${m.lng}`, '_blank');
     } else {
       alert('บ้านนี้ยังไม่มีพิกัด GPS บันทึกไว้ในระบบ');
     }
@@ -780,22 +844,21 @@
     alert('✅ บันทึกข้อมูลเรียบร้อยแล้ว');
     backFromDetail();
   }
-
   function toggleSyncMenu() {
     document.getElementById('syncMenuButtons').classList.toggle('hidden');
   }
 
   function reloadNewFile() {
-    if (confirm('ต้องการโหลดไฟล์รายชื่อใหม่ใช่หรือไม่?')) {
+    if (confirm('ต้องการกลับไปหน้าโหลดไฟล์รายชื่อใหม่ใช่หรือไม่?')) {
       localStorage.removeItem('water_meter_v35_cache');
       location.reload();
     }
   }
 
-  function exportToDrive() {
+  function buildResultPayload() {
     if (!membersData || membersData.length === 0) {
-      alert('⚠ ยังไม่มีข้อมูลสมาชิกในระบบ');
-      return;
+      alert('⚠️ ยังไม่มีข้อมูลสมาชิกในระบบ');
+      return null;
     }
 
     const now = new Date();
@@ -817,32 +880,73 @@
       }));
 
     if (formattedRecords.length === 0) {
-      alert('⚠ ยังไม่มีรายการที่จดใหม่หรือแก้ไขในมือถือ');
-      return;
+      alert('⚠️ ยังไม่มีรายการที่จดใหม่หรือแก้ไขในมือถือ');
+      return null;
     }
 
-    const finalPayload = {
+    return {
       billing_month: billingMonth,
       exported_at: now.toISOString(),
       records: formattedRecords
     };
+  }
 
-    const dataStr = JSON.stringify(finalPayload, null, 2);
+  async function pushResultsToCloud() {
+    const payload = buildResultPayload();
+    if (!payload) return;
+
+    const btn = document.getElementById('btnPushCloud');
+    btn.disabled = true;
+    btn.innerText = '⏳ กำลังส่งข้อมูลขึ้น Cloud...';
+
+    try {
+      const res = await callCloudBridge('upload_results', 'POST', JSON.stringify(payload));
+      if (res && res.status === 'success') {
+        alert('🎉 ส่งยอดจด (' + payload.records.length + ' รายการ) ขึ้น Cloud สำเร็จ!\nสามารถกดปุ่ม "ดึงข้อมูลจาก Cloud" ในคอมพิวเตอร์ได้ทันทีครับ');
+      } else {
+        alert('⚠️ ส่งข้อมูลไม่สำเร็จ: ' + (res?.message || 'เกิดข้อผิดพลาด'));
+      }
+    } catch (err) {
+      alert('⚠️ เชื่อมต่อ Cloud ไม่สำเร็จ: ' + err.message + '\n(กรุณากดปุ่ม "บันทึกส่งไฟล์สำรองลง Google Drive" ด้านล่างแทน)');
+    } finally {
+      btn.disabled = false;
+      btn.innerText = '☁️ ส่งยอดจดขึ้น Cloud ออนไลน์ทันที';
+    }
+  }
+
+  async function exportToDrive() {
+    const payload = buildResultPayload();
+    if (!payload) return;
+
+    const now = new Date();
+    const dataStr = JSON.stringify(payload, null, 2);
     const filename = `mobile_meter_result_${now.toISOString().slice(0, 10)}.json`;
 
     if (window.AndroidBridge && typeof window.AndroidBridge.saveJsonToDrive === 'function') {
       window.AndroidBridge.saveJsonToDrive(filename, dataStr);
-    } else {
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      return;
     }
+
+    const fileObj = new File([dataStr], filename, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+      try {
+        await navigator.share({
+          files: [fileObj],
+          title: 'ข้อมูลจดมิเตอร์น้ำประปา'
+        });
+        return;
+      } catch (e) {}
+    }
+
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 </script>
 </body>
